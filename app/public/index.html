@@ -9,19 +9,33 @@
   <script src="/htmx/htmx.min.js"></script>
 </head>
 <body>
-  <header><h1>TOP500 Explorer</h1></header>
-  <nav hx-target="#main">
-    <button hx-get="/avg-rpeak">Average Rpeak</button>
-    <button hx-get="/continent-count">Systems by continent</button>
-    <button hx-get="/site-systems">Systems at a site</button>
-    <button hx-get="/country-sites">Sites in a country</button>
-    <button hx-get="/rank-range">Search by rank</button>
-    <button hx-get="/compare-countries">Compare countries</button>
-    <button hx-get="/rank-history">Rank history</button>
-    <button hx-get="/manufacturer-share">Manufacturers</button>
-    <button hx-get="/list-changes">New and removed</button>
-    <button hx-get="/search">Search</button>
+  <header>
+    <div>
+      <h1>TOP500 Explorer</h1>
+      <p>The world's 500 fastest supercomputers, twice a year from June 2018 to November 2026</p>
+    </div>
+    <dl hx-get="/summary" hx-trigger="load"></dl>
+  </header>
+  <!-- Radio buttons remember the current page, so CSS can highlight it without JavaScript -->
+  <nav hx-target="#main" hx-params="none">
+    <fieldset>
+      <legend>Required features</legend>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/avg-rpeak" checked>Average Rpeak</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/continent-count">Systems by continent</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/site-systems">Systems at a site</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/country-sites">Sites in a country</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/rank-range">Search by rank</label>
+    </fieldset>
+    <fieldset>
+      <legend>Extra features</legend>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/compare-countries">Compare countries</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/rank-history">Rank history</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/manufacturer-share">Manufacturers</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/list-changes">New and removed</label>
+      <label><input type="radio" name="page" autocomplete="off" hx-get="/search">Search</label>
+    </fieldset>
   </nav>
   <main id="main" hx-get="/avg-rpeak" hx-trigger="load"></main>
+  <footer>Data: <a href="https://www.top500.org/lists/top500/">TOP500</a>. Performance is shown in PFlop/s.</footer>
 </body>
 </html>
