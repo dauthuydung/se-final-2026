@@ -13,7 +13,7 @@ router.get('/', (req, res) => {
         hx-get="/search/result" hx-target="#result" hx-trigger="input changed delay:300ms, load"
         hx-sync="this:replace"></label>
     </form>
-    <p class="note">Searches the computer, manufacturer, site and country. Every word must match.</p>
+    <p class="note">Searches the most recent computer, manufacturer, site and country of each system. Every word must match.</p>
     <div id="result"></div>`);
 });
 
@@ -24,9 +24,11 @@ router.get('/result', async (req, res) => {
   // % and _ have a special meaning in LIKE, so escape them to search for them literally
   const patterns = words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
   // One condition per word; the words themselves are sent separately through ?
-  const condition = words.map(() => "AND CONCAT_WS(' ', s.computer, m.name, si.name, c.name) LIKE ?").join(' ');
+  // The _ai_ci collation ignores upper and lower case, so "nvidia" also finds "NVIDIA"
+  const condition = words.map(() =>
+    "AND CONCAT_WS(' ', e.computer, m.name, h.name, c.name) COLLATE utf8mb4_0900_ai_ci LIKE ?").join(' ');
   const rows = await query(
-    `SELECT s.system_id, s.computer, m.name AS manufacturer, si.name AS site, c.name AS country,
+    `SELECT e.system_id, e.computer, m.name AS manufacturer, h.name AS site, c.name AS country,
             x.best_rank, x.lists, COUNT(*) OVER () AS total
      FROM (SELECT e.system_id, MIN(e.list_rank) AS best_rank, COUNT(*) AS lists,
                   MAX(l.year * 100 + l.month) AS latest
@@ -34,12 +36,12 @@ router.get('/result', async (req, res) => {
            GROUP BY e.system_id) x
      JOIN top500_list l ON l.year * 100 + l.month = x.latest
      JOIN list_entry e ON e.list_id = l.list_id AND e.system_id = x.system_id
-     JOIN supercomputer s ON s.system_id = x.system_id
-     JOIN manufacturer m ON m.manufacturer_id = s.manufacturer_id
+     JOIN manufacturer m ON m.manufacturer_id = e.manufacturer_id
+     JOIN site_history h ON h.list_id = e.list_id AND h.site_id = e.site_id
      JOIN site si ON si.site_id = e.site_id
      JOIN country c ON c.country_id = si.country_id
      WHERE TRUE ${condition}
-     ORDER BY x.best_rank, s.system_id
+     ORDER BY x.best_rank, e.system_id
      LIMIT ${LIMIT}`, patterns);
 
   const total = rows[0]?.total ?? 0;

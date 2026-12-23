@@ -8,8 +8,8 @@ router.get('/', async (req, res) => {
     <form hx-get="/manufacturer-share/result" hx-target="#result" hx-trigger="load, change">
       <label>List <select name="list">${await listOptions()}</select></label>
     </form>
-    <p class="note">A system is counted under its most recent manufacturer name. For example, systems
-      that older lists show under Atos or EVIDEN can appear here under Bull.</p>
+    <p class="note">Manufacturer names are shown as published in the chosen list. For example, Atos,
+      EVIDEN and Bull are counted separately.</p>
     <div id="result"></div>`);
 });
 
@@ -20,8 +20,7 @@ router.get('/result', async (req, res) => {
             100 * COUNT(*) / SUM(COUNT(*)) OVER () AS system_share,
             100 * SUM(e.rmax) / SUM(SUM(e.rmax)) OVER () AS rmax_share
      FROM list_entry e
-     JOIN supercomputer s ON s.system_id = e.system_id
-     JOIN manufacturer m ON m.manufacturer_id = s.manufacturer_id
+     JOIN manufacturer m ON m.manufacturer_id = e.manufacturer_id
      WHERE e.list_id = ?
      GROUP BY m.manufacturer_id, m.name
      ORDER BY n DESC, rmax DESC`, [Number(req.query.list) || 0]);

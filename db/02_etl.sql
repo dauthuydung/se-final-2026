@@ -63,37 +63,28 @@ FROM staging s
 JOIN region r ON r.name = s.region
 JOIN continent c ON c.name = s.continent;
 
--- LOAD site: if a site was renamed, keep the row of the most recent list (rn = 1).
--- Order by year and month, not by list number: list 60 is the oldest, 43 the newest.
-INSERT INTO site (site_id, name, country_id)
-SELECT x.site_id, x.site, c.country_id
-FROM (
-  SELECT CAST(site_id AS UNSIGNED) AS site_id, site, country,
-         ROW_NUMBER() OVER (PARTITION BY site_id
-           ORDER BY year DESC, month DESC, CAST(list_rank AS UNSIGNED)) AS rn
-  FROM staging
-) x
-JOIN country c ON c.name = x.country
-WHERE x.rn = 1;
+-- LOAD site: one row per SiteID; the country name is replaced by its key
+INSERT INTO site (site_id, country_id)
+SELECT DISTINCT CAST(s.site_id AS UNSIGNED), c.country_id
+FROM staging s
+JOIN country c ON c.name = s.country;
 
--- LOAD supercomputer: one row per SystemID, taken from its most recent list (rn = 1)
-INSERT INTO supercomputer (system_id, computer, year_appear, segment, manufacturer_id)
-SELECT x.system_id, x.computer, x.year_appear, x.segment, m.manufacturer_id
-FROM (
-  SELECT CAST(system_id AS UNSIGNED) AS system_id, computer, manufacturer,
-         CAST(year_appear AS UNSIGNED) AS year_appear,
-         segment,
-         ROW_NUMBER() OVER (PARTITION BY system_id
-           ORDER BY year DESC, month DESC) AS rn
-  FROM staging
-) x
-JOIN manufacturer m ON m.name = x.manufacturer
-WHERE x.rn = 1;
-
--- LOAD list_entry: one row per system per list, text converted to numbers
-INSERT INTO list_entry (list_id, system_id, list_rank, rmax, rpeak, total_cores, site_id)
-SELECT CAST(list_no AS UNSIGNED), CAST(system_id AS UNSIGNED), CAST(list_rank AS UNSIGNED),
-       CAST(rmax AS DECIMAL(20,3)),
-       CAST(rpeak AS DECIMAL(20,3)),
-       CAST(total_cores AS UNSIGNED), CAST(site_id AS UNSIGNED)
+-- LOAD site_history: one row per site per list, with the name and segment of that list
+INSERT INTO site_history (list_id, site_id, name, segment)
+SELECT DISTINCT CAST(list_no AS UNSIGNED), CAST(site_id AS UNSIGNED), site, segment
 FROM staging;
+
+-- LOAD supercomputer: one row per SystemID
+INSERT INTO supercomputer (system_id)
+SELECT DISTINCT CAST(system_id AS UNSIGNED) FROM staging;
+
+-- LOAD list_entry: one row per system per list, exactly as published; text converted to
+-- numbers and the manufacturer name replaced by its key
+INSERT INTO list_entry (list_id, system_id, list_rank, computer, manufacturer_id,
+                        year_appear, rmax, rpeak, total_cores, site_id)
+SELECT CAST(s.list_no AS UNSIGNED), CAST(s.system_id AS UNSIGNED), CAST(s.list_rank AS UNSIGNED),
+       s.computer, m.manufacturer_id, CAST(s.year_appear AS UNSIGNED),
+       CAST(s.rmax AS DECIMAL(20,3)), CAST(s.rpeak AS DECIMAL(20,3)),
+       CAST(s.total_cores AS UNSIGNED), CAST(s.site_id AS UNSIGNED)
+FROM staging s
+JOIN manufacturer m ON m.name = s.manufacturer;

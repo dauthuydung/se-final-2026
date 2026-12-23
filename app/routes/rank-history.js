@@ -7,14 +7,18 @@ const { lineChart } = require('../charts');
 // The menu of systems in one country, best rank first. It loads the chart by itself.
 async function systemMenu(countryId) {
   const systems = await query(
-    `SELECT s.system_id AS id, MIN(e.list_rank) AS best_rank,
-            CONCAT(SUBSTRING_INDEX(s.computer, ',', 1), ' - ', MIN(si.name), ' (#', s.system_id, ')') AS label
-     FROM supercomputer s
-     JOIN list_entry e ON e.system_id = s.system_id
-     JOIN site si ON si.site_id = e.site_id
-     WHERE si.country_id = ?
-     GROUP BY s.system_id, s.computer
-     ORDER BY best_rank, s.system_id`, [countryId]);
+    `SELECT e.system_id AS id,
+            CONCAT(SUBSTRING_INDEX(e.computer, ',', 1), ' - ', h.name, ' (#', e.system_id, ')') AS label
+     FROM (SELECT e.system_id, MIN(e.list_rank) AS best_rank, MAX(l.year * 100 + l.month) AS latest
+           FROM list_entry e
+           JOIN top500_list l ON l.list_id = e.list_id
+           JOIN site si ON si.site_id = e.site_id
+           WHERE si.country_id = ?
+           GROUP BY e.system_id) x
+     JOIN top500_list l ON l.year * 100 + l.month = x.latest
+     JOIN list_entry e ON e.list_id = l.list_id AND e.system_id = x.system_id
+     JOIN site_history h ON h.list_id = e.list_id AND h.site_id = e.site_id
+     ORDER BY x.best_rank, e.system_id`, [countryId]);
   return `<select id="system" name="system" hx-get="/rank-history/result" hx-target="#result"
     hx-trigger="load, change">${options(systems)}</select>`;
 }
@@ -37,31 +41,29 @@ router.get('/systems', async (req, res) => {
 
 router.get('/result', async (req, res) => {
   const id = Number(req.query.system) || 0;
-  const [system] = await query(
-    `SELECT s.computer, m.name AS manufacturer
-     FROM supercomputer s JOIN manufacturer m ON m.manufacturer_id = s.manufacturer_id
-     WHERE s.system_id = ?`, [id]);
-  if (!system) return res.send('<p class="error">Supercomputer not found.</p>');
-
   // LEFT JOIN keeps the lists where the system is absent, so the chart shows the gaps
   const rows = await query(
-    `SELECT l.year, l.month, e.list_rank, e.rmax, e.rpeak, e.total_cores, si.name AS site
+    `SELECT l.year, l.month, e.list_rank, e.computer, m.name AS manufacturer, h.name AS site,
+            e.rmax, e.rpeak, e.total_cores
      FROM top500_list l
      LEFT JOIN list_entry e ON e.list_id = l.list_id AND e.system_id = ?
-     LEFT JOIN site si ON si.site_id = e.site_id
+     LEFT JOIN manufacturer m ON m.manufacturer_id = e.manufacturer_id
+     LEFT JOIN site_history h ON h.list_id = e.list_id AND h.site_id = e.site_id
      ORDER BY l.year, l.month`, [id]);
   const present = rows.filter((r) => r.list_rank !== null);
+  if (!present.length) return res.send('<p class="error">Supercomputer not found.</p>');
+  const latest = present.at(-1);
   const best = present.reduce((x, r) => (r.list_rank < x.list_rank ? r : x));
-  res.send(`<h3>${esc(system.computer)}</h3>
-    <p>${esc(system.manufacturer)}, system #${id}. In ${present.length} of ${rows.length} lists.
+  res.send(`<h3>${esc(latest.computer)}</h3>
+    <p>${esc(latest.manufacturer)}, system #${id}. In ${present.length} of ${rows.length} lists.
       Best rank: ${best.list_rank} (${listLabel(best)}).</p>` +
     lineChart({
       title: 'Rank in each list (1 is the best)', rank: true,
       labels: rows.map(listLabel),
       series: [{ name: 'Rank', values: rows.map((r) => r.list_rank) }],
     }) +
-    table(['List', 'Rank', 'Site', 'Rmax (PFlop/s)', 'Rpeak (PFlop/s)', 'Cores'],
-      present.map((r) => [listLabel(r), r.list_rank, r.site, pflops(r.rmax), pflops(r.rpeak), num(r.total_cores)]).reverse()));
+    table(['List', 'Rank', 'Manufacturer', 'Site', 'Rmax (PFlop/s)', 'Rpeak (PFlop/s)', 'Cores'],
+      present.map((r) => [listLabel(r), r.list_rank, r.manufacturer, r.site, pflops(r.rmax), pflops(r.rpeak), num(r.total_cores)]).reverse()));
 });
 
 module.exports = router;

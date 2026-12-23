@@ -21,11 +21,11 @@ router.get('/result', async (req, res) => {
     return res.send('<p class="error">Min rank must be at least 1 and not larger than max rank.</p>');
   }
   const rows = await query(
-    `SELECT e.list_rank, s.computer, m.name AS manufacturer, si.name AS site, c.name AS country,
+    `SELECT e.list_rank, e.computer, m.name AS manufacturer, h.name AS site, c.name AS country,
             e.rmax, e.rpeak, e.total_cores
      FROM list_entry e
-     JOIN supercomputer s ON s.system_id = e.system_id
-     JOIN manufacturer m ON m.manufacturer_id = s.manufacturer_id
+     JOIN manufacturer m ON m.manufacturer_id = e.manufacturer_id
+     JOIN site_history h ON h.list_id = e.list_id AND h.site_id = e.site_id
      JOIN site si ON si.site_id = e.site_id
      JOIN country c ON c.country_id = si.country_id
      WHERE e.list_id = ? AND e.list_rank BETWEEN ? AND ?

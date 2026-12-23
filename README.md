@@ -43,10 +43,12 @@ erDiagram
     REGION ||--o{ COUNTRY : contains
     CONTINENT ||--o{ COUNTRY : contains
     COUNTRY ||--o{ SITE : has
-    MANUFACTURER ||--o{ SUPERCOMPUTER : builds
+    TOP500_LIST ||--|{ SITE_HISTORY : "describes sites in"
+    SITE ||--|{ SITE_HISTORY : "is described in"
+    SITE_HISTORY ||--|{ LIST_ENTRY : hosts
     TOP500_LIST ||--|{ LIST_ENTRY : includes
     SUPERCOMPUTER ||--|{ LIST_ENTRY : "appears in"
-    SITE ||--|{ LIST_ENTRY : hosts
+    MANUFACTURER ||--|{ LIST_ENTRY : builds
 
     REGION {
         int region_id PK
@@ -64,8 +66,13 @@ erDiagram
     }
     SITE {
         int site_id PK
-        varchar name
         int country_id FK
+    }
+    SITE_HISTORY {
+        int list_id PK, FK
+        int site_id PK, FK
+        varchar name
+        varchar segment
     }
     MANUFACTURER {
         int manufacturer_id PK
@@ -73,10 +80,6 @@ erDiagram
     }
     SUPERCOMPUTER {
         int system_id PK
-        varchar computer
-        smallint year_appear
-        varchar segment
-        int manufacturer_id FK
     }
     TOP500_LIST {
         int list_id PK
@@ -87,6 +90,9 @@ erDiagram
         int list_id PK, FK
         int system_id PK, FK
         smallint list_rank
+        varchar computer
+        int manufacturer_id FK
+        smallint year_appear
         decimal rmax
         decimal rpeak
         int total_cores
@@ -97,12 +103,16 @@ erDiagram
 ## Normalization
 
 - **1NF:** every column holds one value, and every table has a primary key.
-- **2NF:** only `list_entry` has a composite key. Rank, Rmax, Rpeak, cores and site depend on the whole key (list and system). Year and month depend only on the list, so they are in `top500_list`. The machine description depends only on the system, so it is in `supercomputer`.
-- **3NF:** no non-key column depends on another non-key column. Site name and country depend on the site, and region and continent depend on the country, so each has its own table. Region does not determine continent (Europe and Northern America covers two continents), so `country` refers to both.
+- **2NF:** two tables have a composite key. In `list_entry` (list and system), the rank, computer description, manufacturer, first year, Rmax, Rpeak, cores and site can all change from list to list for the same system, so they depend on the whole key. In `site_history` (list and site), the name and segment depend on the whole key. Year and month depend only on the list, so they are in `top500_list`.
+- **3NF:** no non-key column depends on another non-key column. In `list_entry`, the name and segment of the site would depend on the list and the site, not on the system, so they are in `site_history`. The country depends only on the site, and region and continent depend on the country, so each has its own table. Region does not determine continent (Europe and Northern America covers two continents), so `country` refers to both.
+- **No many-to-many:** `list_entry` resolves lists and supercomputers, and `site_history` resolves lists and sites.
 
 ## Design decisions
 
 - **Why Rpeak is in `list_entry`:** the same supercomputer can have a different Rpeak in different lists (113 systems do). It depends on the list and the system together, so storing it in `supercomputer` would keep only one of the values.
+- **Why the description is also in `list_entry`:** the source publishes it again in every list, and it changes: 146 systems have more than one manufacturer name, 72 more than one computer description, and 13 more than one first year. Keeping it per list means no published value is lost.
+- **Why `supercomputer` has only a key:** its name, manufacturer, first year, performance and even its site can change between lists, and its country follows from the site. The table defines which systems exist, and `list_entry` refers to it.
+- **Why `site_history` exists:** 15 sites were renamed between lists, and in one list a site always has one name and one segment. Storing them in `list_entry` would repeat them for every system at the site.
 - **Why `country` is separate from `site`:** a country's region and continent do not depend on the site. Keeping them in `country` stores each fact once instead of repeating it for every site.
 - **Why the extra features:** the required features mostly look at one list or one site. Features 6, 7 and 9 show changes over time. For example, a system can keep the same Rmax and still lose rank because newer systems are faster.
 
@@ -111,11 +121,11 @@ erDiagram
 - List numbers run backwards (60 is June 2018, 43 is November 2026), so lists are ordered by year and month.
 - The header says TFlop/s, but the values are GFlop/s (the first system of June 2018 has Rpeak 187,659,268, which is 187.66 PFlop/s). The application divides by 1,000,000 and shows PFlop/s.
 - "Korea, South" and "South Korea" are one country, and so are "Czech Republic" and "Czechia".
-- Some systems and sites have a different description, manufacturer, segment, first year or name in different lists. The most recent value is kept.
+- Descriptions, manufacturers, first years and site names are stored as published in each list. Where the application shows one value for all lists (features 3, 7 and 10), it shows the most recent one.
 - Lists before 2020 give the segment as a number. The names were found from systems that appear before and after the change.
 
 - "Ordered" average Rpeak means: newest list first, then highest average first inside each list.
-- Manufacturer names are kept as given, so `HPE` and `Cray/HPE` are counted separately.
+- Manufacturer names are kept as given, so `HPE` and `Cray/HPE` are counted separately, and so are `DELL EMC` and `Dell EMC`.
 - The counts describe systems that appear in the TOP500, not all supercomputers in a country.
 
 ## Create the tables
@@ -125,6 +135,9 @@ The same statements are in `db/01_schema.sql`.
 ```sql
 -- Use UTF-8 so that names with accents are stored correctly
 SET NAMES utf8mb4;
+
+-- Compare text exactly, so that 'DELL EMC' and 'Dell EMC' stay two different names
+ALTER DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
 -- Continents (Asia, Europe, ...)
 CREATE TABLE continent (
@@ -148,10 +161,9 @@ CREATE TABLE country (
   FOREIGN KEY (continent_id) REFERENCES continent(continent_id)
 );
 
--- Sites: site_id is the SiteID given in the data
+-- Sites: site_id is the SiteID given in the data. The country of a site never changes.
 CREATE TABLE site (
   site_id INT PRIMARY KEY,
-  name VARCHAR(300) NOT NULL,
   country_id INT NOT NULL,
   FOREIGN KEY (country_id) REFERENCES country(country_id)
 );
@@ -162,14 +174,10 @@ CREATE TABLE manufacturer (
   name VARCHAR(200) NOT NULL UNIQUE
 );
 
--- Supercomputers: facts about the machine itself (most recent description)
+-- Supercomputers: system_id is the SystemID given in the data. The published facts about
+-- a system can change between lists, so they are in list_entry.
 CREATE TABLE supercomputer (
-  system_id INT PRIMARY KEY,
-  computer VARCHAR(500) NOT NULL,
-  year_appear SMALLINT,
-  segment VARCHAR(50),
-  manufacturer_id INT NOT NULL,
-  FOREIGN KEY (manufacturer_id) REFERENCES manufacturer(manufacturer_id)
+  system_id INT PRIMARY KEY
 );
 
 -- TOP500 editions: one row per published list
@@ -180,22 +188,37 @@ CREATE TABLE top500_list (
   UNIQUE (year, month)
 );
 
+-- Name and segment of a site as published in one list (some sites were renamed).
+-- They depend on the list and the site, not on the supercomputer.
+CREATE TABLE site_history (
+  list_id INT NOT NULL,
+  site_id INT NOT NULL,
+  name VARCHAR(300) NOT NULL,
+  segment VARCHAR(50) NOT NULL,
+  PRIMARY KEY (list_id, site_id),
+  FOREIGN KEY (list_id) REFERENCES top500_list(list_id),
+  FOREIGN KEY (site_id) REFERENCES site(site_id)
+);
+
 -- Associative table: resolves the many-to-many between lists and supercomputers.
--- Rank, performance, cores and site depend on BOTH the list and the system
--- (five systems have a different SiteID in different lists).
+-- Every column depends on BOTH the list and the system.
 CREATE TABLE list_entry (
   list_id INT NOT NULL,
   system_id INT NOT NULL,
   list_rank SMALLINT NOT NULL,      -- RANK is a reserved word in MySQL 8
-  rmax DECIMAL(20,3),
-  rpeak DECIMAL(20,3),
-  total_cores INT,
+  computer VARCHAR(500) NOT NULL,
+  manufacturer_id INT NOT NULL,
+  year_appear SMALLINT NOT NULL,
+  rmax DECIMAL(20,3) NOT NULL,
+  rpeak DECIMAL(20,3) NOT NULL,
+  total_cores INT NOT NULL,
   site_id INT NOT NULL,
   PRIMARY KEY (list_id, system_id),
   UNIQUE (list_id, list_rank),
   FOREIGN KEY (list_id) REFERENCES top500_list(list_id),
   FOREIGN KEY (system_id) REFERENCES supercomputer(system_id),
-  FOREIGN KEY (site_id) REFERENCES site(site_id)
+  FOREIGN KEY (manufacturer_id) REFERENCES manufacturer(manufacturer_id),
+  FOREIGN KEY (list_id, site_id) REFERENCES site_history(list_id, site_id)
 );
 ```
 
@@ -269,38 +292,29 @@ FROM staging s
 JOIN region r ON r.name = s.region
 JOIN continent c ON c.name = s.continent;
 
--- LOAD site: if a site was renamed, keep the row of the most recent list (rn = 1).
--- Order by year and month, not by list number: list 60 is the oldest, 43 the newest.
-INSERT INTO site (site_id, name, country_id)
-SELECT x.site_id, x.site, c.country_id
-FROM (
-  SELECT CAST(site_id AS UNSIGNED) AS site_id, site, country,
-         ROW_NUMBER() OVER (PARTITION BY site_id
-           ORDER BY year DESC, month DESC, CAST(list_rank AS UNSIGNED)) AS rn
-  FROM staging
-) x
-JOIN country c ON c.name = x.country
-WHERE x.rn = 1;
+-- LOAD site: one row per SiteID; the country name is replaced by its key
+INSERT INTO site (site_id, country_id)
+SELECT DISTINCT CAST(s.site_id AS UNSIGNED), c.country_id
+FROM staging s
+JOIN country c ON c.name = s.country;
 
--- LOAD supercomputer: one row per SystemID, taken from its most recent list (rn = 1)
-INSERT INTO supercomputer (system_id, computer, year_appear, segment, manufacturer_id)
-SELECT x.system_id, x.computer, x.year_appear, x.segment, m.manufacturer_id
-FROM (
-  SELECT CAST(system_id AS UNSIGNED) AS system_id, computer, manufacturer,
-         CAST(year_appear AS UNSIGNED) AS year_appear,
-         segment,
-         ROW_NUMBER() OVER (PARTITION BY system_id
-           ORDER BY year DESC, month DESC) AS rn
-  FROM staging
-) x
-JOIN manufacturer m ON m.name = x.manufacturer
-WHERE x.rn = 1;
-
--- LOAD list_entry: one row per system per list, text converted to numbers
-INSERT INTO list_entry (list_id, system_id, list_rank, rmax, rpeak, total_cores, site_id)
-SELECT CAST(list_no AS UNSIGNED), CAST(system_id AS UNSIGNED), CAST(list_rank AS UNSIGNED),
-       CAST(rmax AS DECIMAL(20,3)),
-       CAST(rpeak AS DECIMAL(20,3)),
-       CAST(total_cores AS UNSIGNED), CAST(site_id AS UNSIGNED)
+-- LOAD site_history: one row per site per list, with the name and segment of that list
+INSERT INTO site_history (list_id, site_id, name, segment)
+SELECT DISTINCT CAST(list_no AS UNSIGNED), CAST(site_id AS UNSIGNED), site, segment
 FROM staging;
+
+-- LOAD supercomputer: one row per SystemID
+INSERT INTO supercomputer (system_id)
+SELECT DISTINCT CAST(system_id AS UNSIGNED) FROM staging;
+
+-- LOAD list_entry: one row per system per list, exactly as published; text converted to
+-- numbers and the manufacturer name replaced by its key
+INSERT INTO list_entry (list_id, system_id, list_rank, computer, manufacturer_id,
+                        year_appear, rmax, rpeak, total_cores, site_id)
+SELECT CAST(s.list_no AS UNSIGNED), CAST(s.system_id AS UNSIGNED), CAST(s.list_rank AS UNSIGNED),
+       s.computer, m.manufacturer_id, CAST(s.year_appear AS UNSIGNED),
+       CAST(s.rmax AS DECIMAL(20,3)), CAST(s.rpeak AS DECIMAL(20,3)),
+       CAST(s.total_cores AS UNSIGNED), CAST(s.site_id AS UNSIGNED)
+FROM staging s
+JOIN manufacturer m ON m.name = s.manufacturer;
 ```

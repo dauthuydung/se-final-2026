@@ -14,13 +14,13 @@ router.get('/', async (req, res) => {
 // Systems in list `inList` that are not in list `notInList`.
 // earlier = 1 when the system was already in some list before `inList`.
 const difference = (inList, notInList) => query(
-  `SELECT e.list_rank, s.computer, si.name AS site, c.name AS country, e.rmax,
+  `SELECT e.list_rank, e.computer, h.name AS site, c.name AS country, e.rmax,
           EXISTS (SELECT 1 FROM list_entry e2
                   JOIN top500_list l2 ON l2.list_id = e2.list_id
                   WHERE e2.system_id = e.system_id AND (l2.year, l2.month) < (l.year, l.month)) AS earlier
    FROM list_entry e
    JOIN top500_list l ON l.list_id = e.list_id
-   JOIN supercomputer s ON s.system_id = e.system_id
+   JOIN site_history h ON h.list_id = e.list_id AND h.site_id = e.site_id
    JOIN site si ON si.site_id = e.site_id
    JOIN country c ON c.country_id = si.country_id
    WHERE e.list_id = ?

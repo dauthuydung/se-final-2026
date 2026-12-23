@@ -15,12 +15,13 @@ router.get('/', async (req, res) => {
 
 router.get('/result', async (req, res) => {
   const rows = await query(
-    `SELECT si.site_id, si.name, COUNT(*) AS n
+    `SELECT e.site_id, h.name, COUNT(*) AS n
      FROM list_entry e
      JOIN site si ON si.site_id = e.site_id
+     JOIN site_history h ON h.list_id = e.list_id AND h.site_id = e.site_id
      WHERE si.country_id = ? AND e.list_id = ?
-     GROUP BY si.site_id, si.name
-     ORDER BY n DESC, si.name`, [Number(req.query.country) || 0, Number(req.query.list) || 0]);
+     GROUP BY e.site_id, h.name
+     ORDER BY n DESC, h.name`, [Number(req.query.country) || 0, Number(req.query.list) || 0]);
   res.send(table(['Site ID', 'Site', 'Supercomputers'], rows.map((r) => [r.site_id, r.name, r.n])));
 });
 
