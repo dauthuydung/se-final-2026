@@ -13,12 +13,12 @@ router.get('/', async (req, res) => {
 
 router.get('/result', async (req, res) => {
   const rows = await query(
-    `SELECT ct.name AS continent, COUNT(*) AS n
-     FROM list_entry e
-     JOIN site si ON si.site_id = e.site_id
-     JOIN country c ON c.country_id = si.country_id
-     JOIN continent ct ON ct.continent_id = c.continent_id
-     WHERE e.list_id = ?
+    // LEFT JOIN keeps every continent, so one with no systems in the list shows 0
+    `SELECT ct.name AS continent, COUNT(e.system_id) AS n
+     FROM continent ct
+     LEFT JOIN country c ON c.continent_id = ct.continent_id
+     LEFT JOIN site si ON si.country_id = c.country_id
+     LEFT JOIN list_entry e ON e.site_id = si.site_id AND e.list_id = ?
      GROUP BY ct.continent_id, ct.name
      ORDER BY n DESC, ct.name`, [Number(req.query.list) || 0]);
   res.send(table(['Continent', 'Supercomputers'], rows.map((r) => [r.continent, r.n])));
