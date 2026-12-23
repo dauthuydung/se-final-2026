@@ -17,10 +17,13 @@ function table(headers, rows) {
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
-const options = (rows) => rows.map((r) => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join('');
+const options = (rows, selected) => rows.map((r) =>
+  `<option value="${esc(r.id)}"${r.id === selected ? ' selected' : ''}>${esc(r.label)}</option>`).join('');
+
+const listLabel = (r) => `${r.year}-${String(r.month).padStart(2, '0')}`;
 
 const listOptions = async () => options(await query(
   `SELECT list_id AS id, CONCAT(year, '-', LPAD(month, 2, '0')) AS label
    FROM top500_list ORDER BY year DESC, month DESC`));
 
-module.exports = { esc, num, pflops, table, options, listOptions };
+module.exports = { esc, num, pflops, table, options, listLabel, listOptions };

@@ -11,3 +11,25 @@ table { border-collapse: collapse; background: #fff; }
 th, td { padding: .45rem .8rem; border-bottom: 1px solid #e1e7ec; text-align: left; }
 th { background: #e8eef3; }
 .error { color: #a4161a; }
+
+/* Charts */
+figure { max-width: 860px; margin: 0 0 1.5rem; padding: 1rem; background: #fff; border: 1px solid #e1e7ec; box-sizing: border-box; }
+figcaption { font-weight: 600; margin-bottom: .5rem; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font-size: 12px; fill: #5a6672; }
+svg .end { font-weight: 600; fill: #1d2733; }
+svg .grid { stroke: #e1e7ec; }
+svg path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg circle { stroke: #fff; stroke-width: 2; }
+.series-1 path { stroke: #2a78d6; }
+.series-1 circle { fill: #2a78d6; }
+.series-2 path { stroke: #eb6834; }
+.series-2 circle { fill: #eb6834; }
+.hover rect { fill: transparent; }
+.hover:hover rect { fill: rgb(18 52 77 / 8%); }
+.legend { margin: 0 0 .5rem; }
+.legend span { margin-right: 1.25rem; }
+.legend span::before { content: ""; display: inline-block; width: .75rem; height: .75rem; margin-right: .4rem; border-radius: 2px; }
+.key-1::before { background: #2a78d6; }
+.key-2::before { background: #eb6834; }
+.note { color: #5a6672; max-width: 860px; }
