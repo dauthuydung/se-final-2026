@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TOP500 Explorer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/htmx/htmx.min.js"></script>
+</head>
+<body>
+  <header><h1>TOP500 Explorer</h1></header>
+  <nav hx-target="#main">
+    <button hx-get="/avg-rpeak">Average Rpeak</button>
+    <button hx-get="/continent-count">Systems by continent</button>
+    <button hx-get="/site-systems">Systems at a site</button>
+    <button hx-get="/country-sites">Sites in a country</button>
+    <button hx-get="/rank-range">Search by rank</button>
+    <button hx-get="/efficiency">Most efficient</button>
+  </nav>
+  <main id="main" hx-get="/avg-rpeak" hx-trigger="load"></main>
+</body>
+</html>
