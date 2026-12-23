@@ -1,0 +1,33 @@
+services:
+  db:
+    image: mysql:8.4
+    # Empty value: lets LOAD DATA read /data, which is mounted read-only below
+    command: --secure-file-priv=
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: top500
+      MYSQL_USER: top500
+      MYSQL_PASSWORD: top500
+    volumes:
+      - ./db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./db/02_etl.sql:/docker-entrypoint-initdb.d/02_etl.sql:ro
+      - ./data:/data:ro
+    healthcheck:
+      # 127.0.0.1 forces TCP: it only answers after the init scripts (ETL) are finished
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-utop500", "-ptop500"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  app:
+    build: ./app
+    ports:
+      - "3000:3000"
+    environment:
+      DB_HOST: db
+      DB_USER: top500
+      DB_PASSWORD: top500
+      DB_NAME: top500
+    depends_on:
+      db:
+        condition: service_healthy
