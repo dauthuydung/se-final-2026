@@ -31,6 +31,7 @@ Wait until the log shows `Open http://localhost:3000`, then open that address. T
 4. Sites of a country in a list, ordered by number of supercomputers
 5. Search a list by rank range
 6. Extra: compare two countries over time (number of systems and total Rpeak, with charts)
+7. Extra: rank history of one supercomputer, with a chart
 
 ## ER model
 
