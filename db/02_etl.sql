@@ -26,6 +26,7 @@ SET list_no=TRIM(@c1), year=TRIM(@c2), month=TRIM(@c3), list_rank=TRIM(@c4),
 
 -- TRANSFORM 1: use one name for countries that were renamed between lists
 UPDATE staging SET country = 'South Korea' WHERE country = 'Korea, South';
+-- TRANSFORM 1b: use one name for Czechia, which older lists call Czech Republic
 UPDATE staging SET country = 'Czechia' WHERE country = 'Czech Republic';
 
 -- TRANSFORM 2: remove the suffix that only some region names have

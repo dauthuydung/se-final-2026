@@ -100,6 +100,12 @@ erDiagram
 - **2NF:** only `list_entry` has a composite key. Rank, Rmax, Rpeak, cores and site depend on the whole key (list and system). Year and month depend only on the list, so they are in `top500_list`. The machine description depends only on the system, so it is in `supercomputer`.
 - **3NF:** no non-key column depends on another non-key column. Site name and country depend on the site, and region and continent depend on the country, so each has its own table. Region does not determine continent (Europe and Northern America covers two continents), so `country` refers to both.
 
+## Design decisions
+
+- **Why Rpeak is in `list_entry`:** the same supercomputer can have a different Rpeak in different lists (113 systems do). It depends on the list and the system together, so storing it in `supercomputer` would keep only one of the values.
+- **Why `country` is separate from `site`:** a country's region and continent do not depend on the site. Keeping them in `country` stores each fact once instead of repeating it for every site.
+- **Why the extra features:** the required features mostly look at one list or one site. Features 6, 7 and 9 show changes over time. For example, a system can keep the same Rmax and still lose rank because newer systems are faster.
+
 ## Assumptions about the data
 
 - List numbers run backwards (60 is June 2018, 43 is November 2026), so lists are ordered by year and month.
@@ -107,6 +113,10 @@ erDiagram
 - "Korea, South" and "South Korea" are one country, and so are "Czech Republic" and "Czechia".
 - Some systems and sites have a different description, manufacturer, segment, first year or name in different lists. The most recent value is kept.
 - Lists before 2020 give the segment as a number. The names were found from systems that appear before and after the change.
+
+- "Ordered" average Rpeak means: newest list first, then highest average first inside each list.
+- Manufacturer names are kept as given, so `HPE` and `Cray/HPE` are counted separately.
+- The counts describe systems that appear in the TOP500, not all supercomputers in a country.
 
 ## Create the tables
 
@@ -222,6 +232,7 @@ SET list_no=TRIM(@c1), year=TRIM(@c2), month=TRIM(@c3), list_rank=TRIM(@c4),
 
 -- TRANSFORM 1: use one name for countries that were renamed between lists
 UPDATE staging SET country = 'South Korea' WHERE country = 'Korea, South';
+-- TRANSFORM 1b: use one name for Czechia, which older lists call Czech Republic
 UPDATE staging SET country = 'Czechia' WHERE country = 'Czech Republic';
 
 -- TRANSFORM 2: remove the suffix that only some region names have
