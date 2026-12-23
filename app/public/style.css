@@ -33,3 +33,6 @@ svg circle { stroke: #fff; stroke-width: 2; }
 .key-1::before { background: #2a78d6; }
 .key-2::before { background: #eb6834; }
 .note { color: #5a6672; max-width: 860px; }
+
+/* Bars inside table cells */
+.bar { display: inline-block; height: .8rem; margin-right: .5rem; border-radius: 0 4px 4px 0; background: #2a78d6; }

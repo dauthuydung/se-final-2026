@@ -32,6 +32,7 @@ Wait until the log shows `Open http://localhost:3000`, then open that address. T
 5. Search a list by rank range
 6. Extra: compare two countries over time (number of systems and total Rpeak, with charts)
 7. Extra: rank history of one supercomputer, with a chart
+8. Extra: share of each manufacturer in a list, by number of systems and by total Rmax
 
 ## ER model
 
