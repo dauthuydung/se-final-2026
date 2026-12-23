@@ -17,8 +17,8 @@ router.get('/', async (req, res) => {
 router.get('/result', async (req, res) => {
   const [list, min, max] = [req.query.list, req.query.min, req.query.max].map(Number);
   // Check on the server too: the browser check can be bypassed
-  if (![list, min, max].every(Number.isInteger) || min < 1 || min > max) {
-    return res.send('<p class="error">Min rank must be at least 1 and not larger than max rank.</p>');
+  if (![list, min, max].every(Number.isInteger) || min < 1 || max > 500 || min > max) {
+    return res.send('<p class="error">Ranks must be whole numbers from 1 to 500, and min rank must not be larger than max rank.</p>');
   }
   const rows = await query(
     `SELECT e.list_rank, e.computer, m.name AS manufacturer, h.name AS site, c.name AS country,
