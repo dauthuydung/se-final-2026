@@ -34,6 +34,7 @@ Wait until the log shows `Open http://localhost:3000`, then open that address. T
 7. Extra: rank history of one supercomputer, with a chart
 8. Extra: share of each manufacturer in a list, by number of systems and by total Rmax
 9. Extra: systems that entered or left a list, compared with the previous list
+10. Extra: search supercomputers by keyword while typing, with a link to the rank history
 
 ## ER model
 
