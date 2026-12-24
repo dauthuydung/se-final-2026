@@ -124,12 +124,22 @@ erDiagram
 
 ## Design decisions
 
-- **Why Rpeak is in `list_entry`:** the same supercomputer can have a different Rpeak in different lists (113 systems do). It depends on the list and the system together, so storing it in `supercomputer` would keep only one of the values.
-- **Why the description is also in `list_entry`:** the source publishes it again in every list, and it changes: 146 systems have more than one manufacturer name, 72 more than one computer description, and 13 more than one first year. Keeping it per list means no published value is lost.
-- **Why `supercomputer` has only a key:** its name, manufacturer, first year, performance and even its site can change between lists, and its country follows from the site. The table defines which systems exist, and `list_entry` refers to it.
-- **Why `site_history` exists:** 15 sites were renamed between lists, and in one list a site always has one name and one segment. Storing them in `list_entry` would repeat them for every system at the site.
-- **Why `country` is separate from `site`:** a country's region and continent do not depend on the site. Keeping them in `country` stores each fact once instead of repeating it for every site.
-- **Why the extra features:** the required features mostly look at one list or one site. Features 6, 7 and 9 show changes over time. For example, a system can keep the same Rmax and still lose rank because newer systems are faster.
+- **Why Rpeak is stored in `list_entry`:** The same supercomputer can have different Rpeak values across different lists (113 systems have such variations). Rpeak depends on both the list and the system. Storing it in `supercomputer` would not preserve its historical values.
+
+- **Why computer descriptions, manufacturers and first years are stored in `list_entry`:** These published attributes may vary between lists. In the source data, 146 systems have more than one manufacturer name, 72 have more than one computer description, and 13 have more than one reported first year. Storing these attributes per list preserves their published historical values.
+
+- **Why `supercomputer` contains only a primary key:** The `system_id` uniquely identifies a supercomputer. Other published attributes, including its description, manufacturer, first year, performance, number of cores and site, may vary between lists. Therefore, these attributes are stored in `list_entry` rather than `supercomputer`.
+
+- **Why `site_history` is necessary:** In the source data, 15 sites have different names across lists. Within each list, a site has one name and one segment. These attributes depend on the combination of `list_id` and `site_id`. Storing them in `site_history` preserves historical information and avoids repeating the same information for every supercomputer at the site.
+
+- **Why `country` is separate from `site`:** Each site belongs to a country, while region and continent are attributes determined by the country. Storing these relationships separately reduces data redundancy and eliminates transitive dependencies.
+
+- **Why the extra features were implemented:**
+  - **Feature 6, Compare countries:** Allows users to compare the number of supercomputers and total Rpeak of two countries across different TOP500 lists.
+  - **Feature 7, Rank history:** Allows users to track the ranking and performance of an individual supercomputer over time.
+  - **Feature 8, Manufacturer share:** Shows each manufacturer's share of the total number of systems and total Rmax within a selected list.
+  - **Feature 9, New and removed supercomputers:** Identifies systems that entered, returned to or left the TOP500 between two consecutive lists.
+  - **Feature 10, Keyword search:** Enables users to find supercomputers using keywords that match their most recent computer description, manufacturer, site or country.
 
 ## Assumptions about the data
 
