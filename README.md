@@ -261,13 +261,13 @@ CREATE TABLE list_entry (
 
 ## ETL
 
-The same statements are in `db/02_etl.sql`. MySQL runs both files automatically on the first start.
+The same statements are in `db/02_etl.sql`. The MySQL Docker container executes both SQL files automatically when initializing an empty database data directory.
 
 ```sql
 -- Use UTF-8 so that names with accents are read correctly
 SET NAMES utf8mb4;
 
--- EXTRACT 1: staging table, a raw text copy of the TSV (not part of the ER model)
+-- EXTRACT 1: create a staging table to store source fields as text before further transformations (not part of the normalized ER model)
 CREATE TABLE staging (
   list_no VARCHAR(50), year VARCHAR(50), month VARCHAR(50), list_rank VARCHAR(50),
   system_id VARCHAR(50), manufacturer VARCHAR(300), computer VARCHAR(1000),
@@ -290,16 +290,16 @@ SET list_no=TRIM(@c1), year=TRIM(@c2), month=TRIM(@c3), list_rank=TRIM(@c4),
     total_cores=TRIM(@c12), segment=TRIM(@c13), site_id=TRIM(@c14), site=TRIM(@c15),
     region=TRIM(@c16), continent=TRIM(@c17);
 
--- TRANSFORM 1: use one name for countries that were renamed between lists
+-- TRANSFORM 1: standardize alternative names for South Korea across lists
 UPDATE staging SET country = 'South Korea' WHERE country = 'Korea, South';
 -- TRANSFORM 1b: use one name for Czechia, which older lists call Czech Republic
 UPDATE staging SET country = 'Czechia' WHERE country = 'Czech Republic';
 
--- TRANSFORM 2: remove the suffix that only some region names have
+-- TRANSFORM 2: remove the suffix '(UN SDG)', which is missing only in the rows for Taiwan
 UPDATE staging SET region = REPLACE(region, ' (UN SDG)', '');
 
 -- TRANSFORM 3: lists before 2020 store the segment as a code; replace it with the name.
--- The code meanings come from systems that appear both before and after the change.
+-- The segment names were inferred by comparing systems appearing before and after the change.
 UPDATE staging SET segment = CASE segment
   WHEN '1' THEN 'Academic'  WHEN '3' THEN 'Government' WHEN '4' THEN 'Industry'
   WHEN '5' THEN 'Others'    WHEN '6' THEN 'Research'   WHEN '7' THEN 'Vendor'
@@ -344,7 +344,7 @@ FROM staging;
 INSERT INTO supercomputer (system_id)
 SELECT DISTINCT CAST(system_id AS UNSIGNED) FROM staging;
 
--- LOAD list_entry: one row per system per list, exactly as published; text converted to
+-- LOAD list_entry: one row per system per list, preserving its published historical attributes; text converted to
 -- numbers and the manufacturer name replaced by its key
 INSERT INTO list_entry (list_id, system_id, list_rank, computer, manufacturer_id,
                         year_appear, rmax, rpeak, total_cores, site_id)
