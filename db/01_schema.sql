@@ -26,7 +26,7 @@ CREATE TABLE country (
   FOREIGN KEY (continent_id) REFERENCES continent(continent_id)
 );
 
--- Sites: site_id is the SiteID given in the data. The country of a site never changes.
+-- Sites: site_id is the SiteID given in the source data. Each site belongs to a single country throughout the supplied dataset.
 CREATE TABLE site (
   site_id INT PRIMARY KEY,
   country_id INT NOT NULL,
@@ -66,7 +66,7 @@ CREATE TABLE site_history (
 );
 
 -- Associative table: resolves the many-to-many between lists and supercomputers.
--- Every column depends on BOTH the list and the system.
+-- Every non-prime attribute is fully functionally dependent on each composite candidate key.
 CREATE TABLE list_entry (
   list_id INT NOT NULL,
   system_id INT NOT NULL,
