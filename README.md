@@ -145,7 +145,7 @@ erDiagram
 
 - List IDs run in reverse chronological order (60 represents June 2018, and 43 represents November 2026). Therefore, lists are ordered by year and month rather than by list ID.
 
-- Although the source headers indicate TFlop/s, the numerical values correspond to GFlop/s. For example, Summit, ranked first in June 2018, has an Rpeak value of 187,659,268 in the supplied data, equivalent to 187.66 PFlop/s. This is consistent with the official TOP500 list for June 2018. Therefore, the application divides Rmax and Rpeak by 1,000,000 to display them in PFlop/s.
+- The column headers in `data.tsv` indicate TFlop/s, but the numerical values correspond to GFlop/s. This was identified by comparing the supplied data with the official TOP500 website. For the system ranked first in June 2018 (SystemID 179397), the [official TOP500 list](https://top500.org/lists/top500/2018/06/) reports an Rpeak of 187,659.27 TFlop/s, while `data.tsv` contains the value `187659268.0`. The numerical value in the file is approximately 1,000 times the value reported in TFlop/s, indicating that the supplied values are in GFlop/s. The database preserves the original numerical values, and the application divides Rmax and Rpeak by 1,000,000 to display them in PFlop/s. This can be verified using Feature 5 (Search by rank) by selecting the June 2018 list and setting both the minimum and maximum ranks to 1. The displayed Rpeak is 187.66 PFlop/s.
 
 - "Korea, South" and "South Korea" are treated as the same country. Similarly, "Czech Republic" and "Czechia" are treated as the same country.
 
