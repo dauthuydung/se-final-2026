@@ -102,10 +102,25 @@ erDiagram
 
 ## Normalization
 
-- **1NF:** every column holds one value, and every table has a primary key.
-- **2NF:** two tables have a composite key. In `list_entry` (list and system), the rank, computer description, manufacturer, first year, Rmax, Rpeak, cores and site can all change from list to list for the same system, so they depend on the whole key. In `site_history` (list and site), the name and segment depend on the whole key. Year and month depend only on the list, so they are in `top500_list`.
-- **3NF:** no non-key column depends on another non-key column. In `list_entry`, the name and segment of the site would depend on the list and the site, not on the system, so they are in `site_history`. The country depends only on the site, and region and continent depend on the country, so each has its own table. Region does not determine continent (Europe and Northern America covers two continents), so `country` refers to both.
-- **No many-to-many:** `list_entry` resolves lists and supercomputers, and `site_history` resolves lists and sites.
+| Table | Candidate keys | Non-prime attributes |
+| --- | --- | --- |
+| `region` | region_id; name | none |
+| `continent` | continent_id; name | none |
+| `manufacturer` | manufacturer_id; name | none |
+| `country` | country_id; name | region_id, continent_id |
+| `site` | site_id | country_id |
+| `supercomputer` | system_id | none |
+| `top500_list` | list_id; (year, month) | none |
+| `site_history` | (list_id, site_id) | name, segment |
+| `list_entry` | (list_id, system_id); (list_id, list_rank) | computer, manufacturer_id, year_appear, rmax, rpeak, total_cores, site_id |
+
+- **1NF (First Normal Form):** Each cell contains a single atomic value, there are no repeating groups, and every table has a primary key.
+
+- **2NF (Second Normal Form):** Every table satisfies 1NF, and every non-prime attribute is fully functionally dependent on every candidate key, rather than on only part of a composite candidate key. In `list_entry`, the non-prime attributes depend on the combination of list and system, or equivalently, list and rank. These attributes may change across lists for the same system and differ among systems within the same list. In `site_history`, the site name and segment depend on the combination of list and site because they may change between lists. Year and month depend only on `list_id`, so they are stored separately in `top500_list`. This eliminates partial dependencies.
+
+- **3NF (Third Normal Form):** Every table satisfies 2NF. For every non-trivial functional dependency X -> A, X is a superkey or A is a prime attribute. The site name and segment are determined by (list_id, site_id), so they are stored in `site_history` rather than `list_entry`. The country of a site is represented by `country_id` in `site`, while the region and continent are represented by foreign keys in `country`. Manufacturer names are stored separately in `manufacturer`. Neither region nor continent determines the other: Europe and Northern America covers two continents, while Asia covers several regions. These design decisions eliminate transitive dependencies and reduce data redundancy.
+
+- **No many-to-many relationships:** The many-to-many relationship between lists and supercomputers is resolved through `list_entry`, while the many-to-many relationship between lists and sites is resolved through `site_history`. Both associative tables use composite primary keys and foreign keys. All relationships in the physical database model are implemented as one-to-many relationships.
 
 ## Design decisions
 
