@@ -143,15 +143,27 @@ erDiagram
 
 ## Assumptions about the data
 
-- List numbers run backwards (60 is June 2018, 43 is November 2026), so lists are ordered by year and month.
-- The header says TFlop/s, but the values are GFlop/s (the first system of June 2018 has Rpeak 187,659,268, which is 187.66 PFlop/s). The application divides by 1,000,000 and shows PFlop/s.
-- "Korea, South" and "South Korea" are one country, and so are "Czech Republic" and "Czechia".
-- Descriptions, manufacturers, first years and site names are stored as published in each list. Where the application shows one value for all lists (features 3, 7 and 10), it shows the most recent one.
-- Lists before 2020 give the segment as a number. The names were found from systems that appear before and after the change.
+- List IDs run in reverse chronological order (60 represents June 2018, and 43 represents November 2026). Therefore, lists are ordered by year and month rather than by list ID.
 
-- "Ordered" average Rpeak means: newest list first, then highest average first inside each list.
-- Manufacturer names are kept as given, so `HPE` and `Cray/HPE` are counted separately, and so are `DELL EMC` and `Dell EMC`.
-- The counts describe systems that appear in the TOP500, not all supercomputers in a country.
+- Although the source headers indicate TFlop/s, the numerical values correspond to GFlop/s. For example, Summit, ranked first in June 2018, has an Rpeak value of 187,659,268 in the supplied data, equivalent to 187.66 PFlop/s. This is consistent with the official TOP500 list for June 2018. Therefore, the application divides Rmax and Rpeak by 1,000,000 to display them in PFlop/s.
+
+- "Korea, South" and "South Korea" are treated as the same country. Similarly, "Czech Republic" and "Czechia" are treated as the same country.
+
+- The suffix "(UN SDG)" is removed from region names. In the source data, only the rows for Taiwan lack this suffix, so keeping it would split one region into two.
+
+- Based on the supplied data, each site belongs to one country, and each country belongs to one region and one continent.
+
+- Computer descriptions, manufacturer names, reported first years and site names are stored according to their published values in each list. Only leading and trailing spaces are removed, which occur in some computer descriptions and site names. Feature 3 uses the most recent record at the selected site. Features 7 and 10 use the most recent available record for summary information, while historical records are preserved.
+
+- Lists before 2020 represent segments using numerical codes. The corresponding segment names were inferred by comparing systems appearing before and after the change.
+
+- For the ordered average Rpeak results in Feature 1, lists are displayed from newest to oldest, and continents within each list are ordered by average Rpeak in descending order.
+
+- Manufacturer names are not merged. Therefore, `HPE` and `Cray/HPE` are counted separately, as are `DELL EMC` and `Dell EMC`.
+
+- In Feature 9, new and returning systems are identified based on their appearance history within the supplied dataset. A system leaving the TOP500 does not necessarily mean that it has stopped operating.
+
+- All statistics refer to supercomputers appearing in the supplied TOP500 lists, rather than all supercomputers worldwide.
 
 ## Create the tables
 
